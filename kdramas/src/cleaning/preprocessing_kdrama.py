@@ -2,6 +2,7 @@ import kagglehub
 import pandas as pd
 from helper import safe_parse_to_list, getDupes
 import numpy as np
+from pathlib import Path
 
 path = kagglehub.dataset_download("zeynepesennur/the-ultimate-korean-drama-dataset-19692025")
 YEAR_COLNAME = 'year'
@@ -12,6 +13,11 @@ ROLES = {
     'd': 'director',
     'a': 'actor'
 }
+
+DATA_DIR = "cleaned_data/"
+
+def is_valid(child_df: pd.DataFrame, parent_df: pd.DataFrame, col_name: str) -> bool:
+  return child_df[col_name].isin(parent_df[col_name]).all() == True
 
 ## SHOW YEAR CLEANING
 def cleanYear(df: pd.DataFrame) -> pd.DataFrame:
@@ -43,9 +49,9 @@ def cleanVotes(df: pd.DataFrame) -> pd.DataFrame:
   print(sum(df['votes'].isna()))
 
   #verified that the only char value used in votes is 'K'
-  for index, row in df.iterrows():
-    if 'K' in str(row['votes']):
-      df.at[index, 'votes'] = float(row['votes'][:-1]) * 10 ** 3
+  df['votes'] = df['votes'].astype(object)
+  withKRows = df['votes'].astype(str).str.contains('K')
+  df.loc[withKRows, 'votes'] = df.loc[withKRows, 'votes'].str.rstrip('K').astype(float) * 1e3
 
   df['votes'] = pd.to_numeric(df['votes'], errors='coerce')
 
@@ -58,7 +64,7 @@ def cleanVotes(df: pd.DataFrame) -> pd.DataFrame:
   # print(nullVotesRow['year'].value_counts().sort_index().plot(kind='line'))
   # ax = df.groupby('year', as_index=False)[['votes']].median().plot(x = 'year', y = 'votes', kind='line')
 
-  #create indicator for rows with missing votes. impute with per year median.
+  #create indicator for rows with missing votes.
   df['hasVotes'] = ~ df['votes'].isna()
   return df
 
@@ -92,7 +98,11 @@ def cleanGenres(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
   df = df[~df['dramaId'].isin(dramaIdRemoveSet)]
   print((genresTitle['genres']).value_counts())
 
-  return df, genresTitle
+  if is_valid(genresTitle, df, 'dramaId'):
+    return df, genresTitle
+  else:
+    invalid_rows = df['dramaId'][~genresTitle['dramaId'].isin(df['dramaId'])].to_list()
+    raise Exception("The indices: ", invalid_rows, "are found in genresTitle and are invalid foreign keys.")
 
 def buildStaff(df: pd.DataFrame) -> pd.DataFrame:
   df[STAFF_COLUMNS] = df[STAFF_COLUMNS].replace(r"['\\N']", "Unknown")
@@ -179,10 +189,19 @@ def cleanStaff(staff: pd.DataFrame) -> pd.DataFrame:
 
   staff[staff['dramaId'].isin([2,193,993,1701,1208,61])] #verified that all duplicates have been dropped
 
-  return staff
+  if is_valid(staff, df, 'dramaId'):
+      return staff
+  else:
+    invalid_rows = df['dramaId'][~staff['dramaId'].isin(df['dramaId'])].to_list()
+    raise Exception("The indices: ", invalid_rows, "are found in staff and are invalid foreign keys.")
+
+def download_data(list_df: list[tuple[str, pd.DataFrame]]) -> None:
+  for name,df in list_df:
+    path = Path(DATA_DIR+name).with_suffix(".xlsx")
+    df.to_excel(path, index=False)
 
 ## EXTRACT AND TRANSFORM
-if 'name' == '__main__':
+if __name__ == '__main__':
   df = pd.read_csv(path + "/kdramas.csv")
   df['id'] = df.index
   originalDf = df.copy(deep=True)
@@ -206,6 +225,11 @@ if 'name' == '__main__':
 
   unused_columns = ['image_url']
   drama = df.drop(columns=main_drop_columns+unused_columns)
+  download_data([
+    ("drama.xlsx", drama),
+    ("genre.xlsx", genres),
+    ("staff.xlsx", staff)
+  ])
 
 def checkRuntime(df: pd.DataFrame) -> None:
   df[df['runtimeMinutes']==r'\N']['year'].value_counts().reset_index().sort_index().plot(x = 'count', y = 'year', kind='scatter')
