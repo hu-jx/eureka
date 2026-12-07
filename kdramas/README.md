@@ -1,6 +1,7 @@
+## Introduction
 Using the [Ultimate Korean Drama Dataset](https://www.kaggle.com/datasets/zeynepesennur/the-ultimate-korean-drama-dataset-19692025?resource=download) found on Kaggle, I conducted data analysis and consolidated visualisations to show how key features changed across popular shows, thereby identifying rising trends among popular shows.
 
-**Approach**
+## **Approach**
 
 1)  **Cleaning**
 
@@ -39,7 +40,7 @@ Genre helped to encapsulate a big-picture snapshot of a show. I saw rising trend
 
 With the fanbase influence of actors, I selected the characteristic because I believed that actors who were popular were more likely to be in repeated popular shows as well, as evidenced by how the hit rate across the top 5% of actors were found to have been involved in more than 1 popular show. I also wanted to show the actors’ whose hit rate grew the most over time, wherein I identified actors who showed the greatest increase in their hit rate between the first half of the decade (2016 to 2020) and the second half (2021 to 2025).
 
-**Limitations**
+## **Limitations**
 
 1)  Data limitations
 
