@@ -1,0 +1,4 @@
+.env
+cleaned_data/*
+__pycache__/
+*.twbr
